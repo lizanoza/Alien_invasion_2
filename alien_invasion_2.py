@@ -1,9 +1,12 @@
 import sys
 import pygame
 from time import sleep
+from pathlib import Path
+import json
 
 from settings import Settings
 from game_stats import GameStats
+from scoreboard import Scoreboard
 from button import Button
 from ship import Ship
 from bullet import Bullet
@@ -19,6 +22,7 @@ class AlienInvasion2:
         self.settings.screen_height = self.screen.get_rect().height
         pygame.display.set_caption("Alien Invasion 2")
         self.stats = GameStats(self)
+        self.sb = Scoreboard(self)
         self.ship2 = Ship(self)
         self.bullets = pygame.sprite.Group()
         self.aliens = pygame.sprite.Group()
@@ -58,7 +62,7 @@ class AlienInvasion2:
         """Respond to keypresses and mouse events"""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                sys.exit()
+                self._close_game()
             elif event.type == pygame.KEYDOWN:
                 self._check_keydown_events(event)
             elif event.type == pygame.KEYUP:
@@ -76,6 +80,11 @@ class AlienInvasion2:
             self.settings.initialize_dynamic_settings()
             #Start a new game
             self._start_game()
+            #Reset the game statistics
+            self.stats.reset_stats()
+            self.sb.prep_score()
+            self.sb.prep_level()
+            self.sb.prep_ships()
 
     def _check_difficulty_buttons(self, mouse_pos):
         """Set the appropriate difficulty level."""
@@ -109,7 +118,7 @@ class AlienInvasion2:
         elif event.key == pygame.K_DOWN:
             self.ship2.moving_down = True
         elif event.key == pygame.K_q:
-            sys.exit()
+            self._close_game()
         elif event.key == pygame.K_SPACE:
             self._fire_bullet()
         elif event.key == pygame.K_p:
@@ -164,11 +173,20 @@ class AlienInvasion2:
         # Remove any aliens and bullets that have collided.
         collisions = pygame.sprite.groupcollide(self.bullets, self.aliens, True, True)
 
+        if collisions:
+            for aliens in collisions.values():
+                self.stats.score += self.settings.alien_points * len(aliens)
+            self.sb.prep_score()
+            self.sb.check_high_score()
+
         if not self.aliens:
             # Destroy existing bullets and create a new fleet.
             self.bullets.empty()
             self._create_fleet()
             self.settings.increase_speed()
+            # Increase level
+            self.stats.level += 1
+            self.sb.prep_level()
 
     def _create_fleet(self):
         """Create the fleet of aliens"""
@@ -231,6 +249,7 @@ class AlienInvasion2:
         if self.stats.ships_left > 0:
             #Decrement ships_left
             self.stats.ships_left -= 1
+            self.sb.prep_ships() #Dibuja las naves que quedan
 
             #Get rid of any remaining bullets and aliens
             self.bullets.empty()
@@ -252,6 +271,7 @@ class AlienInvasion2:
             bullet.draw_bullet()
         self.ship2.blitme2()
         self.aliens.draw(self.screen)
+        self.sb.show_score()
 
         #Draw the play button if the game is inactive
         if not self.game_active:
@@ -261,6 +281,17 @@ class AlienInvasion2:
             self.difficult_button.draw_button()
 
         pygame.display.flip()
+
+    def _close_game(self):
+        """Save high score and exit"""
+        saved_high_score = self.stats.get_saved_high_score()
+        if self.stats.high_score > saved_high_score:
+            path = Path("high_score.json")
+            contents = json.dumps(self.stats.high_score)
+            path.write_text(contents)
+
+        sys.exit()
+
 
 if __name__=='__main__':
     ai2 = AlienInvasion2()
