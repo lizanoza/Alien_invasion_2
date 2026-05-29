@@ -15,9 +15,20 @@ from alien import Alien
 class AlienInvasion2:
     def __init__(self):
         pygame.init()
+        pygame.mixer.init() #Inicializa el sistema de audio
         self.clock = pygame.time.Clock()
         self.settings = Settings()
         self.screen = pygame.display.set_mode((0,0), pygame.FULLSCREEN)
+        pygame.mixer.music.load("sounds/musica_fondo2.mp3")
+        pygame.mixer.music.set_volume(0.3)
+        self.menu_music = "sounds/musica_fondo1.mp3"
+        self.game_music = "sounds/musica_fondo2.mp3"
+        self.button_click_sound = pygame.mixer.Sound("sounds/button_click_sound.mp3")
+        self.play_button_sound = pygame.mixer.Sound("sounds/play_button_sound.mp3")
+        self.bullet_sound = pygame.mixer.Sound("sounds/laser2.mp3")
+        self.bullet_sound.set_volume(0.6)
+        self.explosion_sound = pygame.mixer.Sound("sounds/explosion_sound.mp3")
+        self.explosion_sound.set_volume(0.3)
         self.settings.screen_widht = self.screen.get_rect().width
         self.settings.screen_height = self.screen.get_rect().height
         pygame.display.set_caption("Alien Invasion 2")
@@ -29,6 +40,7 @@ class AlienInvasion2:
         self._create_fleet()
         self.play_button = Button(self, "Play")
         self._make_difficulty_buttons()
+        self._play_menu_music()
         self.game_active = False
 
     def _make_difficulty_buttons(self):
@@ -76,6 +88,8 @@ class AlienInvasion2:
         """Start a new game when the player click play"""
         button_clicked = self.play_button.rect.collidepoint(mouse_pos)
         if button_clicked and not self.game_active:
+            #Make sound
+            self.play_button_sound.play()
             #Reset settings
             self.settings.initialize_dynamic_settings()
             #Start a new game
@@ -97,16 +111,19 @@ class AlienInvasion2:
             self.easy_button.set_highlighted_color()
             self.medium_button.set_base_color()
             self.difficult_button.set_base_color()
+            self.button_click_sound.play()
         elif medium_button_clicked:
             self.settings.difficulty_level = "medium"
             self.medium_button.set_highlighted_color()
             self.easy_button.set_base_color()
             self.difficult_button.set_base_color()
+            self.button_click_sound.play()
         elif difficult_button_clicked:
             self.settings. difficulty_level = "difficult"
             self.difficult_button.set_highlighted_color()
             self.easy_button.set_base_color()
             self.medium_button.set_base_color()
+            self.button_click_sound.play()
 
     def _check_keydown_events(self, event):
         if event.key == pygame.K_RIGHT:
@@ -149,6 +166,9 @@ class AlienInvasion2:
         self._create_fleet()
         self.ship2.center_ship()
 
+        # Play background music
+        self._play_game_music()
+
         # Hide the mouse cursor
         pygame.mouse.set_visible(False)
 
@@ -157,6 +177,9 @@ class AlienInvasion2:
         if len(self.bullets) < self.settings.bullets_allowed:
             new_bullet = Bullet(self)
             self.bullets.add(new_bullet)
+
+            #Laser sound
+            self.bullet_sound.play()
 
     def _update_bullets(self):
         """Update position of bullets and get rid of old bullets"""
@@ -178,6 +201,7 @@ class AlienInvasion2:
                 self.stats.score += self.settings.alien_points * len(aliens)
             self.sb.prep_score()
             self.sb.check_high_score()
+            self.explosion_sound.play()
 
         if not self.aliens:
             # Destroy existing bullets and create a new fleet.
@@ -192,15 +216,15 @@ class AlienInvasion2:
         """Create the fleet of aliens"""
         alien = Alien(self)
         alien_width, alien_height = alien.rect.size
-        current_x, current_y = (10 * alien_width), alien_height
+        current_x, current_y = (6 * alien_width), (2 * alien_height)
 
         while current_y < (self.settings.screen_height - 2 * alien_height):
-            while current_x < (self.settings.screen_width - 2 * alien_width):
+            while current_x < (self.settings.screen_width - 4 * alien_width):
                 self._create_alien(current_x, current_y)
                 current_x += 2 * alien_width
 
             #Finished a row, reset x value, and increment y value
-            current_x = 10 * alien_width
+            current_x = 6 * alien_width
             current_y += 2 * alien_height
 
     def _create_alien(self, x_position, y_position):
@@ -251,6 +275,9 @@ class AlienInvasion2:
             self.stats.ships_left -= 1
             self.sb.prep_ships() #Dibuja las naves que quedan
 
+            # Make explosion sound when ship is hit
+            self.explosion_sound.play()
+
             #Get rid of any remaining bullets and aliens
             self.bullets.empty()
             self.aliens.empty()
@@ -263,6 +290,7 @@ class AlienInvasion2:
             sleep(1)
         else:
             self.game_active = False
+            self._play_menu_music()
             pygame.mouse.set_visible(True)
 
     def _update_screen(self):
@@ -281,6 +309,16 @@ class AlienInvasion2:
             self.difficult_button.draw_button()
 
         pygame.display.flip()
+
+    def _play_menu_music(self):
+        pygame.mixer.music.load(self.menu_music)
+        pygame.mixer.music.set_volume(0.3)
+        pygame.mixer.music.play(-1)
+
+    def _play_game_music(self):
+        pygame.mixer.music.load(self.game_music)
+        pygame.mixer.music.set_volume(0.3)
+        pygame.mixer.music.play(-1)
 
     def _close_game(self):
         """Save high score and exit"""
